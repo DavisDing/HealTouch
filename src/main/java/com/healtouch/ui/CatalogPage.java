@@ -24,10 +24,10 @@ public class CatalogPage {
   }
 
   public Parent node() {
-    Button category = Ui.secondaryButton("📁 分类管理/新增");
+    Button category = Ui.secondaryButton("新增分类");
     category.setOnAction(e -> addCategory());
 
-    Button project = Ui.primaryButton("＋ 新增治疗项目");
+    Button project = Ui.primaryButton("新增项目");
     project.setOnAction(e -> addProject());
 
     Button toggle = new Button("切换启用 / 停用状态");
@@ -60,7 +60,7 @@ public class CatalogPage {
 
     TableColumn<TreatmentProject, String> priceCol = col("标准收费基准价", p -> Money.format(p.priceCents));
     priceCol.setPrefWidth(140);
-    priceCol.setStyle("-fx-font-weight: bold; -fx-text-fill: #087F6D;");
+    priceCol.setStyle("-fx-font-weight: bold; -fx-text-fill: -ht-accent;");
 
     TableColumn<TreatmentProject, String> statusCol = col("当前状态", p -> p.active ? "启用中" : "已停用");
     statusCol.setPrefWidth(100);
@@ -68,17 +68,9 @@ public class CatalogPage {
       @Override
       protected void updateItem(String item, boolean empty) {
         super.updateItem(item, empty);
-        if (empty || item == null) {
-          setText(null);
-          setGraphic(null);
-        } else {
-          setText(item);
-          if ("启用中".equals(item)) {
-            setStyle("-fx-text-fill: #15803D; -fx-font-weight: bold;");
-          } else {
-            setStyle("-fx-text-fill: #94A3B8;");
-          }
-        }
+        setText(null);
+        if (empty || item == null) setGraphic(null);
+        else setGraphic(Ui.badge(item, "启用中".equals(item) ? "status-success" : "status-neutral"));
       }
     });
 
@@ -86,9 +78,9 @@ public class CatalogPage {
     table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
     VBox.setVgrow(table, Priority.ALWAYS);
 
+    Ui.emptyTable(table, "暂无治疗项目");
     VBox page = Ui.page(
-        "治疗项目与分类管理",
-        "配置门诊推拿项目名称、所属专科分类、基准单价及启用状态",
+        "治疗项目",
         tb,
         table);
     load();

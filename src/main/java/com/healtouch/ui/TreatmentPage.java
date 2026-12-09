@@ -10,6 +10,7 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.geometry.VPos;
 import javafx.scene.Parent;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
@@ -48,17 +49,15 @@ public class TreatmentPage {
     Spinner<Integer> quantity = new Spinner<Integer>(1, 99, 1);
     quantity.setPrefWidth(80);
 
-    patientNotice.setStyle("-fx-text-fill: #5E7F8E; -fx-font-size: 12px;");
-
+    patientNotice.getStyleClass().add("muted");
+    patientNotice.setWrapText(true);
     patient.valueProperty().addListener((obs, o, p) -> {
       if (p != null) {
         String typeStr = p.isChild() ? "小儿患者" : "成人患者";
         String extra = p.isChild() ? (" · 监护人：" + p.guardianName + " (" + p.guardianPhone + ")") : "";
         patientNotice.setText("就诊患者：" + p.name + " (" + typeStr + ")" + extra + " · 当前预存可用金：" + Money.format(p.balanceCents));
-        patientNotice.setStyle("-fx-text-fill: #087F6D; -fx-font-weight: bold; -fx-font-size: 12px;");
       } else {
         patientNotice.setText("请选择就诊患者");
-        patientNotice.setStyle("-fx-text-fill: #5E7F8E; -fx-font-size: 12px;");
       }
     });
 
@@ -69,7 +68,7 @@ public class TreatmentPage {
       Ui.error(e);
     }
 
-    Button add = Ui.secondaryButton("＋ 加入治疗项目");
+    Button add = Ui.secondaryButton("添加项目");
     add.setOnAction(e -> {
       try {
         TreatmentProject p = project.getValue();
@@ -98,25 +97,25 @@ public class TreatmentPage {
     qty.setPrefWidth(90);
     TableColumn<TreatmentLine, String> subtotal = col("小计金额", x -> Money.format(x.subtotalCents()));
     subtotal.setPrefWidth(140);
-    subtotal.setStyle("-fx-font-weight: bold; -fx-text-fill: #087F6D;");
+    subtotal.setStyle("-fx-font-weight: bold; -fx-text-fill: -ht-accent;");
 
     table.getColumns().addAll(pcol, price, qty, subtotal);
     table.setItems(lines);
     table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
-    table.setPrefHeight(220);
+    table.setPrefHeight(185);
+    Ui.emptyTable(table, "添加治疗项目后将在此显示");
 
     TextArea note = new TextArea();
-    note.setPromptText("录入患者本次推拿调理重点及施术医嘱（可选）...");
+    note.setPromptText("调理重点与施术医嘱");
     note.setPrefRowCount(2);
 
-    total.setStyle("-fx-font-size: 20px; -fx-font-weight: 800; -fx-text-fill: #087F6D;");
-    HBox totalBar = new HBox(12, remove, Ui.spacer(), new Label("应收总额合计："), total);
+    total.getStyleClass().add("total-value");
+    HBox totalBar = new HBox(12, remove, Ui.spacer(), Ui.label("应收合计", "field-label"), total);
     totalBar.setAlignment(Pos.CENTER_RIGHT);
-    totalBar.setStyle("-fx-padding: 8 16; -fx-background-color: #F0F8F6; -fx-background-radius: 8;");
+    totalBar.getStyleClass().add("total-bar");
 
     boolean canCharge = can(Permission.BILL_CHARGE);
-    Button save = Ui.primaryButton(canCharge ? "生成账单并即时收费 (严禁欠费)" : "生成待收费账单");
-    save.setStyle("-fx-font-size: 14px; -fx-padding: 10 24;");
+    Button save = Ui.primaryButton(canCharge ? "开单并收费" : "生成待收费账单");
     save.setOnAction(e -> {
       try {
         if (patient.getValue() == null || therapist.getValue() == null)
@@ -146,23 +145,22 @@ public class TreatmentPage {
       }
     });
 
-    GridPane form = new GridPane();
-    form.setHgap(12);
-    form.setVgap(10);
-    form.addRow(0, new Label("就诊患者 *:"), picker, new Label("就诊日期 *:"), date);
-    form.addRow(1, new Label("主治治疗师 *:"), therapist, new Label("推拿项目 *:"), project, quantity, add);
+    VBox patientField = new VBox(6, Ui.fieldLabel("就诊患者", patient), picker);
+    VBox staff = new VBox(8, Ui.field("主治治疗师", therapist), Ui.field("就诊日期", date));
+    FlowPane visit = Ui.actions(patientField, staff);
+    visit.setHgap(20);
+    visit.setRowValignment(VPos.TOP);
+    VBox visitCard = Ui.section(Ui.label("就诊信息", "section-title"), visit, patientNotice);
 
-    VBox formBox = Ui.section(new Label("登记信息与治疗师"), patientNotice, form);
-    ((Label) formBox.getChildren().get(0)).setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #17384D;");
+    FlowPane projectFields = Ui.actions(Ui.field("治疗项目", project), Ui.field("数量", quantity));
+    projectFields.getChildren().add(add);
+    projectFields.setRowValignment(VPos.BOTTOM);
+    VBox projectCard = Ui.section(Ui.label("治疗明细", "section-title"), projectFields, table, totalBar);
 
-    VBox listBox = Ui.section(new Label("治疗项目明细"), table, totalBar);
-    ((Label) listBox.getChildren().get(0)).setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #17384D;");
-
-    HBox actionRow = new HBox(12, Ui.spacer(), save);
-    actionRow.setAlignment(Pos.CENTER_RIGHT);
-
-    return Ui.page("治疗登记与开单", "标准业务流程：选择患者 → 组合多项推拿理疗项目 → 选定主治治疗师 → 保存即生成待收费账单并立即结算",
-        formBox, listBox, new Label("调理过程医嘱记录"), note, actionRow);
+    HBox footer = new HBox(save);
+    footer.setAlignment(Pos.CENTER_RIGHT);
+    VBox notes = Ui.section(Ui.field("医嘱（选填）", note), footer);
+    return Ui.page("治疗登记", visitCard, projectCard, notes);
   }
 
   private TableColumn<TreatmentLine, String> col(
@@ -190,7 +188,7 @@ public class TreatmentPage {
 
     Label tip = new Label("【门诊收费规则】严禁欠费挂账，实收总额必须完全等于应收总额。\n系统已预填患者预存扣款，预存不足时请添加微信/支付宝或现金支付。");
     tip.setWrapText(true);
-    tip.setStyle("-fx-text-fill: #668292; -fx-font-size: 12px;");
+    tip.setStyle("-fx-text-fill: -ht-muted; -fx-font-size: 12px;");
 
     ObservableList<PaymentLine> payments = FXCollections.observableArrayList();
     if (balance >= receivable) {
@@ -207,7 +205,7 @@ public class TreatmentPage {
     method.setPrefWidth(160);
     TableColumn<PaymentLine, String> amount = colPay("实收金额", p -> Money.format(p.amountCents));
     amount.setPrefWidth(160);
-    amount.setStyle("-fx-font-weight: bold; -fx-text-fill: #087F6D;");
+    amount.setStyle("-fx-font-weight: bold; -fx-text-fill: -ht-accent;");
     paymentTable.getColumns().addAll(method, amount);
     paymentTable.setItems(payments);
     paymentTable.setPrefHeight(150);
@@ -244,11 +242,11 @@ public class TreatmentPage {
       for (PaymentLine p : payments) paidSum = Math.addExact(paidSum, p.amountCents);
       if (paidSum == receivable) {
         validationStatus.setText("✓ 支付总和 " + Money.format(paidSum) + " ＝ 应收金额，校验通过。");
-        validationStatus.setStyle("-fx-text-fill: #16A34A; -fx-font-weight: bold; -fx-font-size: 12px;");
+        validationStatus.setStyle("-fx-text-fill: -ht-accent; -fx-font-weight: bold; -fx-font-size: 12px;");
       } else {
         long diff = receivable - paidSum;
         validationStatus.setText("⚠ 差额 " + Money.format(diff) + " 未分配，必须全额收齐，禁止欠费。");
-        validationStatus.setStyle("-fx-text-fill: #DC2626; -fx-font-weight: bold; -fx-font-size: 12px;");
+        validationStatus.setStyle("-fx-text-fill: -ht-danger; -fx-font-weight: bold; -fx-font-size: 12px;");
       }
     };
     payments.addListener((javafx.collections.ListChangeListener<PaymentLine>) c -> checkStatus.run());

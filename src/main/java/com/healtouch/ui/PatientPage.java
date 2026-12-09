@@ -73,7 +73,7 @@ public class PatientPage {
     typeFilter.setOnAction(event -> searchFromFirstPage());
 
     final boolean canEdit = can(Permission.PATIENT_EDIT);
-    Button create = Ui.primaryButton("＋ 创建新档案");
+    Button create = Ui.primaryButton("新建患者档案");
     create.setOnAction(event -> openForm(null));
     create.setVisible(canEdit);
     create.setManaged(create.isVisible());
@@ -91,7 +91,10 @@ public class PatientPage {
 
     HBox pagination = new HBox(8, previousPage, pageInfo, nextPage);
     pagination.setAlignment(Pos.CENTER_LEFT);
-    HBox toolbar = Ui.toolbar(new Label("检索患者："), search, typeFilter, query, Ui.spacer(), create);
+    pageInfo.getStyleClass().add("muted");
+    search.setAccessibleText("搜索患者");
+    typeFilter.setAccessibleText("患者类型");
+    HBox toolbar = Ui.toolbar(search, typeFilter, query, Ui.spacer(), create);
 
     TableColumn<Patient, String> code = column("档案编号", patient -> patient.patientCode);
     code.setPrefWidth(110);
@@ -122,7 +125,7 @@ public class PatientPage {
     phone.setPrefWidth(125);
     TableColumn<Patient, String> balance = column("预存可用余额", patient -> Money.format(patient.balanceCents));
     balance.setPrefWidth(130);
-    balance.setStyle("-fx-font-weight: bold; -fx-text-fill: #087F6D;");
+    balance.setStyle("-fx-font-weight: bold; -fx-text-fill: -ht-accent;");
     TableColumn<Patient, String> guardian = column(
         "法定监护人 (小儿专填)",
         patient -> patient.isChild()
@@ -137,8 +140,8 @@ public class PatientPage {
       private final Button edit = new Button("编辑档案");
       private final HBox buttons = new HBox(6, view, edit);
       {
-        view.setStyle("-fx-font-size: 11px; -fx-padding: 4 8; -fx-text-fill: #087F6D;");
-        edit.setStyle("-fx-font-size: 11px; -fx-padding: 4 8;");
+        view.getStyleClass().add("compact-button");
+        edit.getStyleClass().add("compact-button");
         edit.setDisable(!canEdit);
         view.setOnAction(event -> PatientPage.this.view(getTableView().getItems().get(getIndex())));
         edit.setOnAction(event -> PatientPage.this.openForm(getTableView().getItems().get(getIndex())));
@@ -154,7 +157,8 @@ public class PatientPage {
     table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
     VBox.setVgrow(table, Priority.ALWAYS);
 
-    VBox page = Ui.page("患者档案管理", "规范建立健康档案 · 支持成人与小儿患者特殊监护人必填核验", toolbar, table, pagination);
+    Ui.emptyTable(table, "没有符合条件的患者档案");
+    VBox page = Ui.page("患者档案", toolbar, table, pagination);
     load();
     if (openCreateOnLoad && canEdit) Platform.runLater(() -> openForm(null));
     return page;
@@ -233,7 +237,7 @@ public class PatientPage {
     DatePicker birth = new DatePicker();
     birth.setEditable(false);
     Label patientType = new Label("请选择出生日期");
-    patientType.setStyle("-fx-font-weight: bold; -fx-text-fill: #087F6D;");
+    patientType.setStyle("-fx-font-weight: bold; -fx-text-fill: -ht-accent;");
     TextField phone = new TextField();
     TextField address = new TextField();
     TextField guardian = new TextField();

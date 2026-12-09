@@ -7,7 +7,7 @@ import com.healtouch.util.Money;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
 
-/** 统计页面明确显示口径：收入按支付/退款执行日期归集，预存充值不计服务收入。 */
+/** Presents the monetary and activity totals returned by the existing report service. */
 public class ReportPage {
   private final AppServices services;
   private final UserSession session;
@@ -19,15 +19,14 @@ public class ReportPage {
 
   public Parent node() {
     DashboardService.Today today = DbWork.read(services.dashboard::report, session);
-    Label net = new Label("今日服务净收入：" + Money.format(today.incomeCents));
-    net.setStyle("-fx-font-size: 26px; -fx-font-weight: bold;");
-    Label rule = new Label("统计口径：按支付成功日统计服务收入；退款按执行日冲减净收入。预存充值仅作为资金流入，不计入服务收入。");
+    Label rule = Ui.label("服务净收入为实收金额扣除已退款金额。预存充值不计入服务收入。", "muted");
     rule.setWrapText(true);
     return Ui.page(
-        "数据统计",
-        net,
-        new Label("今日已收费账单：" + today.paidBills + " 笔"),
-        new Label("今日新增患者：" + today.newPatients + " 人"),
-        rule);
+        "数据统计", "今日概览",
+        Ui.columns(
+            Ui.metric("服务净收入", new Label(Money.format(today.incomeCents)), UiIcon.REPORTS, true),
+            Ui.metric("新增患者", new Label(today.newPatients + " 人"), UiIcon.PATIENTS, false),
+            Ui.metric("已收费账单", new Label(today.paidBills + " 笔"), UiIcon.BILLS, false)),
+        Ui.section(Ui.label("统计口径", "section-title"), rule));
   }
 }

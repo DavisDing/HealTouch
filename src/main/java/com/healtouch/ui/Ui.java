@@ -1,12 +1,19 @@
 package com.healtouch.ui;
 
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.Control;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TableView;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -14,13 +21,24 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
 public final class Ui {
+  private static final String THEME = Ui.class.getResource("/styles/healtouch.css").toExternalForm();
+
   private Ui() {}
+
+  public static void applyTheme(Scene scene) {
+    scene.getStylesheets().add(THEME);
+  }
+
+  static void applyTheme(Dialog<?> dialog) {
+    dialog.getDialogPane().getStylesheets().add(THEME);
+  }
   private static final java.util.Set<javafx.scene.control.Dialog<?>> dialogs = new java.util.HashSet<javafx.scene.control.Dialog<?>>();
   public static Runnable sessionExpired = () -> {};
   public static Runnable activity = () -> {};
   public static Runnable openRecovery;
   public static <T> java.util.Optional<T> show(javafx.scene.control.Dialog<T> dialog) {
     if (DbWork.owner != null && DbWork.owner.isShowing() && dialog.getOwner() == null) dialog.initOwner(DbWork.owner);
+    applyTheme(dialog);
     dialogs.add(dialog);
     dialog.getDialogPane().addEventFilter(javafx.scene.input.InputEvent.ANY,event->activity.run());
     try { return dialog.showAndWait(); } finally { dialogs.remove(dialog); }
@@ -72,43 +90,63 @@ public final class Ui {
   }
 
   public static VBox page(String title, Node... children) {
-    return page(title, "标准门诊规范 · 严禁欠费挂账 · 预存资金双写审计", children);
+    return page(title, null, children);
   }
 
   public static VBox page(String title, String subtitle, Node... children) {
-    Label eyebrow = new Label("HEALTOUCH · 推拿门诊管理系统");
-    eyebrow.setStyle("-fx-text-fill: #087F6D; -fx-font-size: 11px; -fx-font-weight: bold; -fx-letter-spacing: 0.5px;");
+    Label heading = label(title, "page-title");
+    heading.setWrapText(true);
+    VBox header = new VBox(5, heading);
+    header.getStyleClass().add("page-heading");
+    if (subtitle != null && !subtitle.isEmpty()) {
+      Label detail = label(subtitle, "page-subtitle");
+      detail.setWrapText(true);
+      header.getChildren().add(detail);
+    }
+    VBox page = new VBox(16, header);
+    page.getStyleClass().add("page");
+    page.getChildren().addAll(children);
+    return page;
+  }
 
-    Label h = new Label(title);
-    h.setStyle("-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #13334A;");
+  static Label label(String text, String styleClass) {
+    Label label = new Label(text);
+    label.getStyleClass().add(styleClass);
+    return label;
+  }
 
-    Label sub = new Label(subtitle);
-    sub.setStyle("-fx-font-size: 13px; -fx-text-fill: #668292;");
+  static Label fieldLabel(String text, Control field) {
+    Label label = label(text, "field-label");
+    label.setLabelFor(field);
+    return label;
+  }
 
-    VBox heading = new VBox(4, eyebrow, h, sub);
-    VBox box = new VBox(16);
-    box.setPadding(new Insets(24, 28, 28, 28));
-    box.setStyle("-fx-background-color: #F4F7F9;");
-    box.getChildren().add(heading);
-    box.getChildren().addAll(children);
-    return box;
+  static VBox field(String text, Control field) {
+    return new VBox(6, fieldLabel(text, field), field);
+  }
+
+  static ScrollPane scrollPane() {
+    ScrollPane pane = new ScrollPane();
+    pane.setFitToWidth(true);
+    pane.setFocusTraversable(false);
+    return pane;
   }
 
   public static HBox toolbar(Node... children) {
-    HBox h = new HBox(12);
-    h.setAlignment(Pos.CENTER_LEFT);
-    h.setPadding(new Insets(12, 16, 12, 16));
-    h.getStyleClass().add("toolbar-container");
-    h.getChildren().addAll(children);
-    return h;
+    HBox bar = new HBox(9, children);
+    bar.setAlignment(Pos.CENTER_LEFT);
+    bar.getStyleClass().add("toolbar-container");
+    return bar;
   }
 
-  public static Button navButton(String text) {
-    Button b = new Button(text);
-    b.setMaxWidth(Double.MAX_VALUE);
-    b.setStyle(
-        "-fx-alignment: CENTER_LEFT; -fx-padding: 10 14; -fx-background-color: transparent; -fx-border-color: transparent; -fx-font-weight: 600; -fx-text-fill: #415E70; -fx-font-size: 13px;");
-    return b;
+  static FlowPane actions(Node... children) {
+    FlowPane row = new FlowPane(9, 8, children);
+    row.setAlignment(Pos.CENTER_LEFT);
+    return row;
+  }
+
+  static void emptyTable(TableView<?> table, String message) {
+    table.setPlaceholder(label(message, "muted"));
   }
 
   public static Button primaryButton(String text) {
@@ -130,79 +168,64 @@ public final class Ui {
   }
 
   public static HBox brand() {
-    Label cross = new Label("+");
-    cross.setStyle("-fx-text-fill: white; -fx-font-size: 22px; -fx-font-weight: bold;");
-    StackPane mark = new StackPane(cross);
-    mark.setMinSize(36, 36);
-    mark.setPrefSize(36, 36);
-    mark.setMaxSize(36, 36);
-    mark.setStyle(
-        "-fx-background-color: linear-gradient(to bottom right, #087F6D, #149A84); -fx-background-radius: 9;");
-
-    Label name = new Label("HealTouch");
-    name.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #13334A;");
-
-    Label ver = new Label("门诊专业版 V2.4");
-    ver.setStyle("-fx-font-size: 11px; -fx-text-fill: #087F6D; -fx-font-weight: bold;");
-
-    HBox brandLine = new HBox(6, name, ver);
-    brandLine.setAlignment(Pos.BASELINE_LEFT);
-
-    Label clinic = new Label("和康堂中医推拿门诊 · 就诊中");
-    clinic.setStyle("-fx-font-size: 11px; -fx-text-fill: #7892A0;");
-
-    VBox words = new VBox(2, brandLine, clinic);
-    words.setAlignment(Pos.CENTER_LEFT);
-
-    HBox brand = new HBox(10, mark, words);
+    StackPane mark = new StackPane(UiIcon.PLUS.node());
+    mark.getStyleClass().add("brand-mark");
+    VBox identity = new VBox(2, label("HealTouch", "brand-name"), label("推拿门诊管理", "brand-subtitle"));
+    HBox brand = new HBox(10, mark, identity);
     brand.setAlignment(Pos.CENTER_LEFT);
+    brand.getStyleClass().add("brand");
     return brand;
   }
 
   public static VBox section(Node... children) {
-    VBox box = new VBox(12);
+    VBox box = new VBox(12, children);
     box.getStyleClass().add("card-section");
-    box.getChildren().addAll(children);
     return box;
   }
 
-  public static Label childBadge() {
-    Label label = new Label("小儿");
-    label.setStyle("-fx-background-color: #FEF2E2; -fx-text-fill: #C26A08; -fx-font-weight: bold; -fx-font-size: 11px; -fx-padding: 3 8; -fx-background-radius: 4;");
-    return label;
+  static VBox metric(String title, Label value, UiIcon icon, boolean featured) {
+    StackPane badge = new StackPane(icon.node());
+    badge.getStyleClass().add("metric-icon");
+    Label heading = label(title, "metric-label");
+    heading.setWrapText(true);
+    HBox caption = new HBox(9, badge, heading);
+    caption.setAlignment(Pos.CENTER_LEFT);
+    value.getStyleClass().add("metric-value");
+    VBox card = section(caption, value);
+    card.getStyleClass().add("metric-card");
+    if (featured) card.getStyleClass().add("metric-featured");
+    return card;
   }
 
-  public static Label adultBadge() {
-    Label label = new Label("成人");
-    label.setStyle("-fx-background-color: #E8F4FD; -fx-text-fill: #1E40AF; -fx-font-weight: bold; -fx-font-size: 11px; -fx-padding: 3 8; -fx-background-radius: 4;");
-    return label;
+  static GridPane columns(Node... children) {
+    GridPane grid = new GridPane();
+    grid.setHgap(14);
+    for (int i = 0; i < children.length; i++) {
+      ColumnConstraints column = new ColumnConstraints();
+      column.setPercentWidth(100.0 / children.length);
+      grid.getColumnConstraints().add(column);
+      grid.add(children[i], i, 0);
+    }
+    return grid;
   }
 
-  public static Label paidBadge() {
-    Label label = new Label("已支付");
-    label.setStyle("-fx-background-color: #D1EFE8; -fx-text-fill: #087F6D; -fx-font-weight: bold; -fx-font-size: 11px; -fx-padding: 3 8; -fx-background-radius: 4;");
-    return label;
-  }
+  public static Label childBadge() { return badge("小儿", "status-warning"); }
 
-  public static Label pendingBadge() {
-    Label label = new Label("待收费");
-    label.setStyle("-fx-background-color: #FFF3CD; -fx-text-fill: #B45309; -fx-font-weight: bold; -fx-font-size: 11px; -fx-padding: 3 8; -fx-background-radius: 4;");
-    return label;
-  }
+  public static Label adultBadge() { return badge("成人", "status-informative"); }
 
-  public static Label ruleNotice(String title, String detail) {
-    Label t = new Label("● " + title + "：" + detail);
-    t.setStyle("-fx-text-fill: #4B6A78; -fx-font-size: 12px;");
-    return t;
+  public static Label paidBadge() { return badge("已支付", "status-success"); }
+
+  public static Label pendingBadge() { return badge("待收费", "status-warning"); }
+
+  static Label badge(String text, String statusClass) {
+    Label badge = label(text, "status-badge");
+    badge.getStyleClass().add(statusClass);
+    return badge;
   }
 
   public static Region spacer() {
     Region spacer = new Region();
     HBox.setHgrow(spacer, Priority.ALWAYS);
     return spacer;
-  }
-
-  public static void grow(Node node) {
-    HBox.setHgrow(node, Priority.ALWAYS);
   }
 }

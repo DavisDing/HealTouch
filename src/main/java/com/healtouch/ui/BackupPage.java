@@ -33,10 +33,14 @@ public final class BackupPage {
       DbWork.write(services.backups::drill,session,file,password.get());refresh();Ui.info("恢复演练通过，校验和耗时已记录。生产数据库未替换。");
     }catch(Exception error){Ui.error(error);}});
     refresh();
-    return Ui.page("数据备份与还原","完整备份包含全部业务、权限及审计数据；还原将替换当前全部数据并退出所有会话。",
-        state,new HBox(10,configure,backup,restore,delete),drill,
-        new Label("自动备份在应用运行时按每日设定时间执行；关闭期间的备份将在下一次启动到点后补做。"),
-        new Label("请将备份目录设置到独立存储，并妥善保管口令。首次配置后自动备份只使用公钥，无需保存明文口令。"));
+    Label schedule = Ui.label("自动备份在应用运行时按设定时间执行。关闭期间错过的备份会在下次启动到点后补做。", "muted");
+    Label storage = Ui.label("请将备份存放在独立存储并保管口令。首次配置后自动备份使用公钥。", "muted");
+    schedule.setWrapText(true);
+    storage.setWrapText(true);
+    return Ui.page("数据备份与还原",
+        Ui.section(Ui.label("加密备份", "section-title"), state, Ui.actions(backup, configure, delete), schedule, storage),
+        Ui.section(Ui.label("还原与演练", "section-title"),
+            Ui.label("还原将替换全部本地数据，并退出所有会话。", "muted"), Ui.actions(restore, drill)));
   }
   private void refresh(){try{state.setText(DbWork.read(services.backups::summary,session)+"\n"+services.backups.problem());}catch(Exception e){Ui.error(e);}}
   private void configure() {

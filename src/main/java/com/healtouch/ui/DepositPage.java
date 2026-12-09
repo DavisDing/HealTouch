@@ -10,18 +10,17 @@ import com.healtouch.service.DepositService;
 import com.healtouch.util.Money;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
+import javafx.geometry.VPos;
 import javafx.scene.Parent;
 import javafx.scene.control.*;
-import javafx.scene.layout.HBox;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 public class DepositPage {
   private final AppServices services;
   private final UserSession session;
-  private final Label balance = new Label("请选择患者查看预存资金");
+  private final Label balance = new Label("选择患者后显示余额");
 
   public DepositPage(AppServices services, UserSession session) {
     this.services = services;
@@ -46,7 +45,7 @@ public class DepositPage {
             PaymentMethod.BANK_CARD, PaymentMethod.OTHER));
     method.setValue(PaymentMethod.WECHAT);
 
-    Button recharge = Ui.primaryButton("＋ 立即充值入账");
+    Button recharge = Ui.primaryButton("充值");
     recharge.setDisable(!can(Permission.DEPOSIT_RECHARGE));
     recharge.setOnAction(event -> {
       try {
@@ -58,7 +57,7 @@ public class DepositPage {
       } catch (Exception exception) { Ui.error(exception); }
     });
 
-    Button refund = Ui.dangerButton("申请余额退款");
+    Button refund = Ui.dangerButton("退还余额");
     refund.setDisable(!can(Permission.DEPOSIT_REFUND));
     refund.setOnAction(event -> {
       try {
@@ -71,27 +70,26 @@ public class DepositPage {
       } catch (Exception exception) { Ui.error(exception); }
     });
 
-    balance.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #087F6D;");
-    HBox patientSelectRow = new HBox(12, new Label("办理患者 *:"), picker, balance);
-    patientSelectRow.setAlignment(Pos.CENTER_LEFT);
+    balance.getStyleClass().add("total-value");
+    balance.setWrapText(true);
+    VBox patientField = new VBox(6, Ui.fieldLabel("患者", patient), picker);
+    FlowPane account = Ui.actions(patientField, balance);
+    account.setHgap(20);
 
-    HBox actionRow = new HBox(12, new Label("变动金额 *:"), amount, new Label("渠道方式 *:"), method, recharge, refund);
-    actionRow.setAlignment(Pos.CENTER_LEFT);
+    FlowPane actions = Ui.actions(Ui.field("金额（元）", amount), Ui.field("付款方式", method), recharge, refund);
+    actions.setRowValignment(VPos.BOTTOM);
+    VBox operationSection = Ui.section(Ui.label("患者账户", "section-title"), account, actions);
 
-    VBox operationSection = Ui.section(patientSelectRow, actionRow);
-
-    Label recordTitle = new Label("患者预存资金双写审计流水明细");
-    recordTitle.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #17384D;");
-    Label recordSub = new Label("全生命周期可追溯：门诊充值、消费划扣结算及退款冲正均不可篡改，且保证预存余额不可为负。");
-    recordSub.setStyle("-fx-font-size: 12px; -fx-text-fill: #668292;");
-
+    Label empty = Ui.label("请先选择患者", "muted");
+    patient.valueProperty().addListener((value, previous, current) ->
+        empty.setText(current == null ? "请先选择患者" : "没有可显示的预存流水"));
+    history.setPlaceholder(empty);
     VBox.setVgrow(history, Priority.ALWAYS);
-    VBox tableSection = Ui.section(recordTitle, recordSub, history);
+    VBox tableSection = Ui.section(Ui.label("预存流水", "section-title"), history);
     VBox.setVgrow(tableSection, Priority.ALWAYS);
 
     return Ui.page(
         "预存管理",
-        "门诊预存金全生命周期审计 · 实时双写流水 · 充值与消费可追溯",
         operationSection,
         tableSection);
   }
@@ -107,11 +105,11 @@ public class DepositPage {
 
     TableColumn<DepositService.TransactionSummary, String> amountCol = column("变动金额", row -> Money.format(row.amountCents));
     amountCol.setPrefWidth(130);
-    amountCol.setStyle("-fx-font-weight: bold; -fx-text-fill: #087F6D;");
+    amountCol.setStyle("-fx-font-weight: bold; -fx-text-fill: -ht-accent;");
 
     TableColumn<DepositService.TransactionSummary, String> balanceCol = column("变动后结存余额", row -> Money.format(row.balanceAfterCents));
     balanceCol.setPrefWidth(140);
-    balanceCol.setStyle("-fx-font-weight: bold; -fx-text-fill: #13334A;");
+    balanceCol.setStyle("-fx-font-weight: bold; -fx-text-fill: -ht-ink;");
 
     TableColumn<DepositService.TransactionSummary, String> billCol = column("关联就诊账单", row -> row.billCode == null ? "—" : row.billCode);
     billCol.setPrefWidth(150);

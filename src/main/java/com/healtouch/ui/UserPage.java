@@ -9,7 +9,6 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.scene.Parent;
 import javafx.scene.control.*;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
@@ -47,7 +46,8 @@ public class UserPage {
             col("状态", x -> x.active ? "在职" : "停用"));
     table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
     VBox.setVgrow(table, Priority.ALWAYS);
-    VBox page = Ui.page("用户管理", new HBox(10, add, toggle), table);
+    Ui.emptyTable(table, "暂无用户");
+    VBox page = Ui.page("用户管理", Ui.toolbar(add, toggle), table);
     load();
     return page;
   }

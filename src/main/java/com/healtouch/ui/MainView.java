@@ -2,137 +2,98 @@ package com.healtouch.ui;
 
 import com.healtouch.app.AppServices;
 import com.healtouch.model.Permission;
+import com.healtouch.model.RoleCode;
 import com.healtouch.model.UserSession;
-import com.healtouch.service.Authorization;
-import javafx.geometry.Insets;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.stream.Collectors;
+import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.Separator;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
-import java.util.HashMap;
-import java.util.Map;
-
 public class MainView {
+  private static final PseudoClass CURRENT = PseudoClass.getPseudoClass("current");
   private final BorderPane root = new BorderPane();
+  private final ScrollPane workspace = Ui.scrollPane();
   private final AppServices services;
   private final UserSession session;
-  private final Map<String, Button> navButtons = new HashMap<String, Button>();
-  private String currentActiveNav = "";
+  private final Map<String, Button> navButtons = new LinkedHashMap<>();
 
   public MainView(AppServices services, UserSession session, Runnable logout) {
     this.services = services;
     this.session = session;
 
-    // Top Bar
-    HBox brand = Ui.brand();
-
-    HBox userBox = new HBox(8);
-    userBox.setAlignment(Pos.CENTER_LEFT);
-    userBox.setPadding(new Insets(4, 12, 4, 8));
-    userBox.setStyle("-fx-background-color: #F0F5F8; -fx-background-radius: 16;");
-
-    Label avatar = new Label(session.name.isEmpty() ? "医" : session.name.substring(0, 1));
-    avatar.setStyle("-fx-background-color: #087F6D; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 11px; -fx-padding: 3 7; -fx-background-radius: 10;");
-
-    Label who = new Label(session.name + " (" + session.roles + ")");
-    who.setStyle("-fx-text-fill: #244255; -fx-font-weight: bold; -fx-font-size: 12px;");
-    userBox.getChildren().addAll(avatar, who);
-
-    Button exit = new Button("退出登录");
-    exit.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: #D3E0E8; -fx-border-radius: 6; -fx-font-size: 12px; -fx-text-fill: #668292;");
-    exit.setOnAction(e -> logout.run());
-
-    Region spacer = new Region();
-    HBox.setHgrow(spacer, Priority.ALWAYS);
-
-    HBox header = new HBox(16, brand, spacer, userBox, exit);
-    header.setAlignment(Pos.CENTER_LEFT);
-    header.setPadding(new Insets(12, 24, 12, 24));
-    header.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: transparent transparent #E5EDF0 transparent; -fx-border-width: 1;");
-    root.setTop(header);
-
-    // Left Navigation
-    VBox nav = new VBox(4);
-    nav.setPadding(new Insets(16, 10, 16, 10));
-    nav.setPrefWidth(216);
-    nav.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: transparent #E5EDF0 transparent transparent; -fx-border-width: 1;");
-
-    Label navigation = new Label("核心门诊业务");
-    navigation.setStyle("-fx-text-fill: #8DA4B0; -fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 6 12 8 12; -fx-letter-spacing: 0.5px;");
-    nav.getChildren().add(navigation);
-
-    add(nav, "dashboard", "首页工作台", () -> show("dashboard", new DashboardPage(services, session, this).node()));
+    VBox clinic = new VBox(3, Ui.label("门诊", "nav-group-label"));
+    add(clinic, "dashboard", "工作台", UiIcon.DASHBOARD,
+        () -> show("dashboard", new DashboardPage(services, session, this).node()));
     if (can(Permission.PATIENT_VIEW))
-      add(nav, "patients", "患者档案", () -> show("patients", new PatientPage(services, session).node()));
+      add(clinic, "patients", "患者档案", UiIcon.PATIENTS, this::openPatients);
     if (can(Permission.TREATMENT_CREATE))
-      add(nav, "treatment", "治疗登记", () -> show("treatment", new TreatmentPage(services, session).node()));
+      add(clinic, "treatment", "治疗登记", UiIcon.TREATMENT, this::openTreatment);
     if (can(Permission.BILL_CHARGE) || can(Permission.BILL_REFUND))
-      add(nav, "bills", "账单与收银", () -> show("bills", new BillPage(services, session).node()));
+      add(clinic, "bills", "账单与收银", UiIcon.BILLS, this::openBills);
     if (can(Permission.BILL_REFUND))
-      add(nav, "refunds", "退款审批", () -> show("refunds", new RefundPage(services, session).node()));
+      add(clinic, "refunds", "退款审批", UiIcon.REFUNDS,
+          () -> show("refunds", new RefundPage(services, session).node()));
     if (can(Permission.DEPOSIT_RECHARGE) || can(Permission.DEPOSIT_REFUND))
-      add(nav, "deposits", "预存管理", () -> show("deposits", new DepositPage(services, session).node()));
+      add(clinic, "deposits", "预存管理", UiIcon.DEPOSITS, this::openDeposits);
     if (can(Permission.REPORT_VIEW))
-      add(nav, "reports", "数据统计", () -> show("reports", new ReportPage(services, session).node()));
+      add(clinic, "reports", "数据统计", UiIcon.REPORTS,
+          () -> show("reports", new ReportPage(services, session).node()));
 
+    VBox navigation = new VBox(18, clinic);
+    navigation.getStyleClass().add("navigation");
     if (can(Permission.SYSTEM_MANAGE)) {
-      Ui.openRecovery=()->show("backups",new BackupPage(services,session).node());
-      Separator sep = new Separator();
-      sep.setStyle("-fx-padding: 10 4 6 4;");
-      nav.getChildren().add(sep);
-
-      Label label = new Label("门诊运维设置");
-      label.setStyle("-fx-text-fill: #8DA4B0; -fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 4 12 8 12; -fx-letter-spacing: 0.5px;");
-      nav.getChildren().add(label);
-
-      add(nav, "users", "用户管理", () -> show("users", new UserPage(services, session).node()));
-      add(nav, "permissions", "权限管理", () -> show("permissions", new PermissionPage(services, session).node()));
-      add(nav, "backups", "数据备份与还原", () -> show("backups", new BackupPage(services, session).node()));
-      add(nav, "catalog", "治疗项目", () -> show("catalog", new CatalogPage(services, session).node()));
+      Ui.openRecovery = () -> show("backups", new BackupPage(services, session).node());
+      VBox settings = new VBox(3, Ui.label("设置", "nav-group-label"));
+      add(settings, "catalog", "治疗项目", UiIcon.CATALOG,
+          () -> show("catalog", new CatalogPage(services, session).node()));
+      add(settings, "users", "用户管理", UiIcon.USERS,
+          () -> show("users", new UserPage(services, session).node()));
+      add(settings, "permissions", "权限管理", UiIcon.PERMISSIONS,
+          () -> show("permissions", new PermissionPage(services, session).node()));
+      add(settings, "backups", "数据备份与还原", UiIcon.BACKUPS, Ui.openRecovery);
+      navigation.getChildren().add(settings);
     }
 
-    Region navSpacer = new Region();
-    VBox.setVgrow(navSpacer, Priority.ALWAYS);
-    nav.getChildren().add(navSpacer);
+    ScrollPane navScroll = Ui.scrollPane();
+    navScroll.getStyleClass().add("navigation-scroll");
+    navScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+    navScroll.setContent(navigation);
+    VBox.setVgrow(navScroll, Priority.ALWAYS);
 
-    // Bottom status box
-    VBox dbStatus = new VBox(2);
-    dbStatus.setPadding(new Insets(10, 12, 10, 12));
-    dbStatus.setStyle("-fx-background-color: #F7FAFC; -fx-border-color: #E3EBEF; -fx-border-radius: 8; -fx-background-radius: 8;");
-    Label dbStatusTitle = new Label("● 本地 SQLite 在线");
-    dbStatusTitle.setStyle("-fx-text-fill: #10B981; -fx-font-size: 11px; -fx-font-weight: bold;");
-    Label dbStatusSub = new Label("就诊记录双写事务保障");
-    dbStatusSub.setStyle("-fx-text-fill: #8CA1AE; -fx-font-size: 10px;");
-    dbStatus.getChildren().addAll(dbStatusTitle, dbStatusSub);
-    nav.getChildren().add(dbStatus);
-
-    root.setLeft(nav);
+    VBox sidebar = new VBox(10, Ui.brand(), navScroll, account(logout));
+    sidebar.getStyleClass().add("sidebar");
+    workspace.getStyleClass().add("workspace");
+    workspace.setFitToHeight(true);
+    workspace.setFocusTraversable(true);
+    root.getStyleClass().add("workspace-root");
+    root.setLeft(sidebar);
+    root.setCenter(workspace);
     show("dashboard", new DashboardPage(services, session, this).node());
   }
 
-  public Parent node() { return root; }
+  public Parent node() {
+    return root;
+  }
 
-  public void show(Parent page) { root.setCenter(page); }
-
-  public void show(String navKey, Parent page) {
-    this.currentActiveNav = navKey;
-    for (Map.Entry<String, Button> entry : navButtons.entrySet()) {
-      boolean active = entry.getKey().equals(navKey);
-      Button b = entry.getValue();
-      if (active) {
-        b.setStyle("-fx-alignment: CENTER_LEFT; -fx-padding: 10 14; -fx-background-color: #E8F6F3; -fx-border-color: transparent; -fx-font-weight: bold; -fx-text-fill: #087F6D; -fx-font-size: 13px; -fx-background-radius: 8;");
-      } else {
-        b.setStyle("-fx-alignment: CENTER_LEFT; -fx-padding: 10 14; -fx-background-color: transparent; -fx-border-color: transparent; -fx-font-weight: 500; -fx-text-fill: #415E70; -fx-font-size: 13px;");
-      }
-    }
-    root.setCenter(page);
+  private void show(String navKey, Parent page) {
+    navButtons.forEach((key, button) -> {
+      boolean current = key.equals(navKey);
+      button.pseudoClassStateChanged(CURRENT, current);
+      button.setAccessibleHelp(current ? "当前页面" : null);
+    });
+    workspace.setContent(page);
+    workspace.setVvalue(0);
+    workspace.setHvalue(0);
   }
 
   public void openPatients() { show("patients", new PatientPage(services, session).node()); }
@@ -145,12 +106,38 @@ public class MainView {
 
   public void openDeposits() { show("deposits", new DepositPage(services, session).node()); }
 
-  private boolean can(Permission p) { return session.can(p); }
+  private boolean can(Permission permission) {
+    return session.can(permission);
+  }
 
-  private void add(VBox box, final String key, String text, final Runnable action) {
-    Button b = Ui.navButton(text);
-    b.setOnAction(e -> action.run());
-    navButtons.put(key, b);
-    box.getChildren().add(b);
+  private void add(VBox group, String key, String text, UiIcon icon, Runnable action) {
+    Button button = new Button(text, icon.node());
+    button.getStyleClass().add("nav-button");
+    button.setMaxWidth(Double.MAX_VALUE);
+    button.setOnAction(event -> action.run());
+    navButtons.put(key, button);
+    group.getChildren().add(button);
+  }
+
+  private VBox account(Runnable logout) {
+    String initial = session.name.isEmpty() ? "医" : session.name.substring(0, session.name.offsetByCodePoints(0, 1));
+    Label avatar = Ui.label(initial, "account-avatar");
+    Label name = Ui.label(session.name, "account-name");
+    String roles = session.roles.stream().map(RoleCode::getLabel).collect(Collectors.joining("、"));
+    Label role = Ui.label(roles, "account-role");
+    VBox identity = new VBox(3, name, role);
+    identity.setMinWidth(0);
+    HBox.setHgrow(identity, Priority.ALWAYS);
+    HBox profile = new HBox(9, avatar, identity);
+    profile.setAlignment(Pos.CENTER_LEFT);
+    Tooltip.install(profile, new Tooltip(session.name + "\n" + roles));
+
+    Button exit = new Button("退出登录", UiIcon.LOGOUT.node());
+    exit.getStyleClass().add("nav-button");
+    exit.setMaxWidth(Double.MAX_VALUE);
+    exit.setOnAction(event -> logout.run());
+    VBox account = new VBox(8, profile, exit);
+    account.getStyleClass().add("account");
+    return account;
   }
 }

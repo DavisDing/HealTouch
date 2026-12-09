@@ -3,6 +3,7 @@ package com.healtouch.app;
 import com.healtouch.model.UserSession;
 import com.healtouch.ui.LoginView;
 import com.healtouch.ui.MainView;
+import com.healtouch.ui.Ui;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.scene.Scene;
@@ -23,7 +24,7 @@ public class HealTouchApplication extends Application {
     com.healtouch.ui.Ui.activity=()->{if(currentSession!=null)currentSession.touch();};
     stage.setTitle("HealTouch 推拿门诊管理系统");
     Scene startup=new Scene(com.healtouch.ui.Ui.page("正在启动",new javafx.scene.control.Label("正在初始化本地数据库…")),520,430);
-    applyTheme(startup);stage.setScene(startup);stage.show();
+    Ui.applyTheme(startup);stage.setScene(startup);stage.show();
     try {com.healtouch.config.Logging.initialize();}
     catch(Exception e) {com.healtouch.ui.Ui.error(new IllegalStateException("日志目录不可写，无法启动",e));stage.close();return;}
     try {this.services = com.healtouch.ui.DbWork.call(AppServices::new);}
@@ -41,17 +42,19 @@ public class HealTouchApplication extends Application {
     com.healtouch.ui.Ui.closeDialogs();
     Scene scene = services.database.recoveryRequired()
         ? new Scene(new com.healtouch.ui.RecoveryView(services,this::showLogin).node(),850,720)
-        : new Scene(new LoginView(services, this::onLogin).node(), 520, 430);
-    applyTheme(scene);
+        : new Scene(new LoginView(services, this::onLogin).node(), 510, 530);
+    Ui.applyTheme(scene);
     stage.setScene(scene);
+    if (!stage.isMaximized() && !stage.isFullScreen()) stage.sizeToScene();
   }
 
   private void onLogin(UserSession session) {
     currentSession=session;
     Scene scene = new Scene(new MainView(services, session, this::showLogin).node(), 1240, 800);
     scene.addEventFilter(javafx.scene.input.InputEvent.ANY,event->session.touch());
-    applyTheme(scene);
+    Ui.applyTheme(scene);
     stage.setScene(scene);
+    if (!stage.isMaximized() && !stage.isFullScreen()) stage.sizeToScene();
     sessionCheck=new javafx.animation.Timeline(new javafx.animation.KeyFrame(javafx.util.Duration.seconds(5),event->{
       if(checking || currentSession!=session) return;
       checking=true;
@@ -70,11 +73,6 @@ public class HealTouchApplication extends Application {
       });
     }));
     sessionCheck.setCycleCount(javafx.animation.Animation.INDEFINITE);sessionCheck.play();
-  }
-
-  private void applyTheme(Scene scene) {
-    scene.getStylesheets().add(
-        HealTouchApplication.class.getResource("/styles/healtouch.css").toExternalForm());
   }
 
   @Override

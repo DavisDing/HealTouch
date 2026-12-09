@@ -2,8 +2,9 @@ package com.healtouch.ui;
 
 import com.healtouch.app.AppServices;
 import com.healtouch.model.UserSession;
+import com.healtouch.service.AuthService;
+import com.healtouch.service.Authorization;
 import java.util.function.Consumer;
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
@@ -11,25 +12,25 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 
 public class LoginView {
-  private final VBox root = new VBox(18);
+  private final ScrollPane root = Ui.scrollPane();
 
   public LoginView(AppServices services, Consumer<UserSession> onLogin) {
-    HBox brand = Ui.brand();
-    Label subtitle = new Label("安心、清晰地管理每一次诊疗服务");
-    subtitle.setStyle("-fx-text-fill: #67818d;");
-    VBox intro = new VBox(8, brand, subtitle);
-    intro.setAlignment(Pos.CENTER_LEFT);
     VBox card = Ui.section();
-    card.setMaxWidth(400);
-    root.setAlignment(Pos.CENTER);
-    root.setPadding(new Insets(42));
-    root.getChildren().addAll(intro, card);
+    card.getStyleClass().add("auth-card");
+    card.setMaxWidth(385);
+    VBox layout = new VBox(card);
+    layout.setAlignment(Pos.CENTER);
+    layout.getStyleClass().add("auth-layout");
+    root.getStyleClass().add("auth-background");
+    root.setFitToHeight(true);
+    root.setContent(layout);
+    card.getChildren().add(Ui.brand());
     if (DbWork.read(services.auth::requiresInitialAdministratorSetup)) {
       createInitialAdministratorForm(services, onLogin, card);
     } else {
@@ -43,80 +44,100 @@ public class LoginView {
 
   private void createInitialAdministratorForm(
       AppServices services, Consumer<UserSession> onLogin, VBox card) {
-    Label heading = new Label("首次启动：创建系统管理员");
-    heading.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
-    Label instruction = new Label("请为管理员账号 admin 设置仅由您保存的密码。");
+    Label heading = Ui.label("创建管理员", "auth-title");
+    Label instruction = Ui.label("账号为 admin。密码至少 8 位，须包含字母、数字和特殊字符。", "muted");
     instruction.setWrapText(true);
-    instruction.setStyle("-fx-text-fill: #667f8c;");
     PasswordField password = new PasswordField();
-    password.setPromptText("设置管理员密码");
     PasswordField confirmation = new PasswordField();
-    confirmation.setPromptText("再次输入管理员密码");
-    Button create = Ui.primaryButton("创建管理员并登录");
+    Label error = formError();
+    Button create = Ui.primaryButton("创建并登录");
     create.setDefaultButton(true);
     create.setMaxWidth(Double.MAX_VALUE);
-    create.setOnAction(
-        event -> {
-          try {
-            if (!password.getText().equals(confirmation.getText())) {
-              throw new IllegalArgumentException("两次输入的密码不一致");
-            }
-            DbWork.write(services.auth::initializeAdministrator, password.getText());
-            onLogin.accept(DbWork.read(services.auth::login, "admin", password.getText()));
-          } catch (Exception exception) {
-            Ui.error(exception);
-          }
-        });
-    card
-        .getChildren()
-        .addAll(
-            heading,
-            instruction,
-            new Label("管理员密码"),
-            password,
-            new Label("确认密码"),
-            confirmation,
-            create);
+    create.setOnAction(event -> {
+      error.setText("");
+      String chosen = password.getText();
+      try {
+        AuthService.validatePassword(chosen);
+        if (!chosen.equals(confirmation.getText())) {
+          error.setText("两次输入的密码不一致");
+          confirmation.requestFocus();
+          return;
+        }
+      } catch (IllegalArgumentException invalid) {
+        error.setText(invalid.getMessage());
+        password.requestFocus();
+        return;
+      }
+      try {
+        DbWork.write(services.auth::initializeAdministrator, chosen);
+        onLogin.accept(DbWork.read(services.auth::login, "admin", chosen));
+      } catch (Exception failure) {
+        Ui.error(failure);
+      }
+    });
+    card.getChildren().addAll(heading, instruction, Ui.field("管理员密码", password),
+        Ui.field("确认密码", confirmation), error, create);
   }
 
   private void createLoginForm(AppServices services, Consumer<UserSession> onLogin, VBox card) {
-    Label heading = new Label("欢迎回来");
-    heading.setStyle("-fx-font-size: 20px; -fx-font-weight: bold;");
-    Label description = new Label("使用您的工作账号登录系统");
-    description.setStyle("-fx-text-fill: #667f8c;");
+    Label heading = Ui.label("登录", "auth-title");
     TextField account = new TextField();
-    account.setPromptText("登录账号");
     PasswordField password = new PasswordField();
-    password.setPromptText("登录密码");
-    Button login = Ui.primaryButton("登录系统");
+    Label error = formError();
+    Button login = Ui.primaryButton("登录");
     login.setDefaultButton(true);
     login.setMaxWidth(Double.MAX_VALUE);
-    login.setOnAction(
-        event -> {
-          try {
-            UserSession session = DbWork.read(services.auth::login, account.getText(), password.getText());
-            if (session.mustChangePassword) {
-              openLoggedInPasswordChange(services, session, () -> Ui.info("密码已修改，请使用新密码重新登录。"));
-            } else {
-              onLogin.accept(session);
-            }
-          } catch (Exception exception) {
-            Ui.error(exception);
-          }
-        });
+    login.setOnAction(event -> {
+      error.setText("");
+      if (account.getText().trim().isEmpty()) {
+        error.setText("请输入账号");
+        account.requestFocus();
+        return;
+      }
+      if (password.getText().trim().isEmpty()) {
+        error.setText("请输入密码");
+        password.requestFocus();
+        return;
+      }
+      UserSession session;
+      try {
+        session = DbWork.read(services.auth::login, account.getText(), password.getText());
+      } catch (Authorization.SessionExpiredException expired) {
+        Ui.error(expired);
+        return;
+      } catch (SecurityException invalid) {
+        error.setText(invalid.getMessage());
+        password.requestFocus();
+        password.selectAll();
+        return;
+      } catch (Exception failure) {
+        Ui.error(failure);
+        return;
+      }
+      try {
+        if (session.mustChangePassword) {
+          openLoggedInPasswordChange(services, session, () -> Ui.info("密码已修改，请使用新密码重新登录。"));
+        } else {
+          onLogin.accept(session);
+        }
+      } catch (Exception failure) {
+        Ui.error(failure);
+      }
+    });
     Button changePassword = new Button("修改密码");
+    changePassword.getStyleClass().add("quiet-button");
     changePassword.setOnAction(event -> openPasswordChangeFromLogin(services));
-    card
-        .getChildren()
-        .addAll(
-            heading,
-            description,
-            new Label("账号"),
-            account,
-            new Label("密码"),
-            password,
-            login,
-            changePassword);
+    card.getChildren().addAll(heading, Ui.field("账号", account), Ui.field("密码", password),
+        error, login, changePassword);
+  }
+
+  private Label formError() {
+    Label error = Ui.label("", "auth-error");
+    error.setWrapText(true);
+    error.setMaxWidth(Double.MAX_VALUE);
+    error.visibleProperty().bind(error.textProperty().isNotEmpty());
+    error.managedProperty().bind(error.visibleProperty());
+    return error;
   }
 
   /** Allows a signed-out user to verify their current credentials before changing their password. */

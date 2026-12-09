@@ -6,7 +6,7 @@ import java.util.concurrent.ExecutionException;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
 import javafx.scene.control.*;
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.HBox;
 import javafx.stage.Window;
 
 /** Modal progress uses JavaFX's nested event loop; SQL and hashing run on the database worker. */
@@ -21,7 +21,12 @@ public final class DbWork {
     Dialog<ButtonType> dialog = new Dialog<ButtonType>();
     if (owner != null && owner.isShowing()) dialog.initOwner(owner);
     dialog.setTitle("正在处理");
-    dialog.getDialogPane().setContent(new VBox(12, new Label("正在读取或保存本地数据，请稍候…"), new ProgressIndicator()));
+    ProgressIndicator indicator = new ProgressIndicator();
+    indicator.setPrefSize(25, 25);
+    HBox body = new HBox(12, indicator, new Label("正在处理本地数据…"));
+    body.getStyleClass().add("progress-body");
+    dialog.getDialogPane().setContent(body);
+    Ui.applyTheme(dialog);
     dialog.getDialogPane().getButtonTypes().add(ButtonType.CANCEL);
     dialog.getDialogPane().lookupButton(ButtonType.CANCEL).setVisible(false);
     final boolean[] done = {false};

@@ -8,7 +8,7 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.scene.Parent;
 import javafx.scene.control.*;
-import javafx.scene.layout.HBox;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
@@ -23,13 +23,13 @@ public class RefundPage {
   }
 
   public Parent node() {
-    Button approve = Ui.primaryButton("✓ 审批通过");
+    Button approve = Ui.primaryButton("审批通过");
     approve.setOnAction(e -> decide(true));
 
-    Button reject = Ui.dangerButton("✕ 驳回申请");
+    Button reject = Ui.dangerButton("驳回申请");
     reject.setOnAction(e -> decide(false));
 
-    Button execute = Ui.secondaryButton("⚡ 执行冲正退款");
+    Button execute = Ui.secondaryButton("执行退款");
     execute.setOnAction(
         e -> {
           try {
@@ -49,7 +49,7 @@ public class RefundPage {
     revoke.setOnAction(e->{try {DbWork.write(services.refunds::revoke,session,selected().id,"操作者撤销退款申请");load();}catch(Exception error){Ui.error(error);}});
     Button details=new Button("查看申请与审批意见");
     details.setOnAction(e->{try{RefundSummary r=selected();Ui.info("申请理由："+r.reason+"\n申请备注："+empty(r.applicantRemark)+"\n审批意见："+empty(r.approvalRemark)+"\n撤销原因："+empty(r.revokeReason));}catch(Exception error){Ui.error(error);}});
-    HBox tb = Ui.toolbar(refresh, details, Ui.spacer(), approve, reject, revoke, execute);
+    FlowPane toolbar = Ui.actions(approve, reject, execute, revoke, details, refresh);
 
     TableColumn<RefundSummary, String> codeCol = col("退款申请单号", x -> x.refundCode);
     codeCol.setPrefWidth(150);
@@ -63,7 +63,7 @@ public class RefundPage {
 
     TableColumn<RefundSummary, String> amountCol = col("申请退款金额", x -> Money.format(x.amountCents));
     amountCol.setPrefWidth(130);
-    amountCol.setStyle("-fx-font-weight: bold; -fx-text-fill: #DC2626;");
+    amountCol.setStyle("-fx-font-weight: bold; -fx-text-fill: -ht-danger;");
 
     TableColumn<RefundSummary, String> statusCol = col("审批状态", x -> status(x.status));
     statusCol.setPrefWidth(110);
@@ -71,19 +71,12 @@ public class RefundPage {
       @Override
       protected void updateItem(String item, boolean empty) {
         super.updateItem(item, empty);
-        if (empty || item == null) {
-          setText(null);
-          setGraphic(null);
-        } else {
-          setText(item);
-          if ("待审批".equals(item)) {
-            setStyle("-fx-text-fill: #D97706; -fx-font-weight: bold;");
-          } else if ("已审批".equals(item) || "已执行".equals(item)) {
-            setStyle("-fx-text-fill: #087F6D; -fx-font-weight: bold;");
-          } else if ("已驳回".equals(item)) {
-            setStyle("-fx-text-fill: #DC2626; -fx-font-weight: bold;");
-          }
-        }
+        setText(null);
+        if (empty || item == null) setGraphic(null);
+        else if ("待审批".equals(item)) setGraphic(Ui.badge(item, "status-warning"));
+        else if ("已审批".equals(item) || "已执行".equals(item)) setGraphic(Ui.badge(item, "status-success"));
+        else if ("已驳回".equals(item)) setGraphic(Ui.badge(item, "status-danger"));
+        else setGraphic(Ui.badge(item, "status-neutral"));
       }
     });
 
@@ -105,10 +98,11 @@ public class RefundPage {
     table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
     VBox.setVgrow(table, Priority.ALWAYS);
 
+    Ui.emptyTable(table, "暂无退款申请");
     VBox page = Ui.page(
-        "退款审批与冲正管理",
-        "具备退款权限的角色可申请 · 申请人不得自审 · 审批后按原支付方式退款 · 全流程审计留痕",
-        tb,
+        "退款审批",
+        "申请人不可审批自己的申请。审批通过后按原支付方式退款。",
+        toolbar,
         table);
     load();
     return page;

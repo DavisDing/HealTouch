@@ -1,26 +1,32 @@
 package com.healtouch.ui;
 
 import com.healtouch.app.AppServices;
+import com.healtouch.model.Permission;
 import com.healtouch.model.UserSession;
 import com.healtouch.service.DashboardService;
 import com.healtouch.util.Money;
-import javafx.geometry.Insets;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.geometry.Pos;
+import javafx.geometry.Insets;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.layout.GridPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.util.Duration;
 
 public class DashboardPage {
   private final AppServices services;
   private final UserSession session;
   private final MainView main;
-  private final Label income = new Label("¥ 0.00");
-  private final Label patients = new Label("0 人");
-  private final Label bills = new Label("0 笔");
+  private final Label income = new Label("—");
+  private final Label patients = new Label("—");
+  private final Label bills = new Label("—");
 
   public DashboardPage(AppServices services, UserSession session, MainView main) {
     this.services = services;
@@ -29,87 +35,87 @@ public class DashboardPage {
   }
 
   public Parent node() {
-    GridPane cards = new GridPane();
-    cards.setHgap(16);
-    cards.add(metricCard("今日服务净收入", income, "已扣除退款 · 实收账单数", "#087F6D", "#E8F6F3"), 0, 0);
-    cards.add(metricCard("今日就诊及建档", patients, "门诊成人与小儿患者档案", "#D97706", "#FEF3C7"), 1, 0);
-    cards.add(metricCard("今日已收费账单", bills, "全额收齐 · 严禁欠费挂账", "#2563EB", "#DBEAFE"), 2, 0);
-    for (int i = 0; i < 3; i++) GridPane.setHgrow(cards.getChildren().get(i), Priority.ALWAYS);
+    VBox metrics = new VBox(10, Ui.label("今日概览", "section-title"), Ui.columns(
+        Ui.metric("服务净收入", income, UiIcon.REPORTS, true),
+        Ui.metric("新增患者", patients, UiIcon.PATIENTS, false),
+        Ui.metric("已收费账单", bills, UiIcon.BILLS, false)));
 
-    // Quick Actions Banner
-    Label shortcutTitle = new Label("门诊核心快捷操作");
-    shortcutTitle.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #17384D;");
-    Label shortcutSub = new Label("规范流程：先建档查询患者，再登记推拿理疗项目，支持预存金划扣与多种支付方式即时结清。");
-    shortcutSub.setStyle("-fx-font-size: 12px; -fx-text-fill: #668292;");
+    VBox shortcuts = Ui.section(Ui.label("快捷操作", "section-title"),
+        shortcut("新建患者档案", UiIcon.PLUS, main::openCreatePatient, session.can(Permission.PATIENT_EDIT)),
+        shortcut("治疗登记", UiIcon.TREATMENT, main::openTreatment, session.can(Permission.TREATMENT_CREATE)),
+        shortcut("账单与收银", UiIcon.BILLS, main::openBills,
+            session.can(Permission.BILL_CHARGE) || session.can(Permission.BILL_REFUND)),
+        shortcut("预存管理", UiIcon.DEPOSITS, main::openDeposits,
+            session.can(Permission.DEPOSIT_RECHARGE) || session.can(Permission.DEPOSIT_REFUND)));
+    shortcuts.getStyleClass().add("shortcut-card");
 
-    Button create = Ui.primaryButton("＋ 新建患者档案");
-    create.setOnAction(e -> main.openCreatePatient());
-    Button treatment = Ui.secondaryButton("⚡ 发起治疗登记");
-    treatment.setOnAction(e -> main.openTreatment());
-    Button bill = new Button("账单查询与收银");
-    bill.setOnAction(e -> main.openBills());
-    Button deposit = new Button("预存充值管理");
-    deposit.setOnAction(e -> main.openDeposits());
+    VBox rules = Ui.section(Ui.label("门诊须知", "section-title"),
+        rule("全额结算", "待收费账单 30 分钟未结算将自动作废。"),
+        rule("小儿建档", "填写监护人姓名、与患儿关系和联系电话。"),
+        rule("预存流水", "充值、划扣与退款均留存流水，余额不可为负。"));
+    rules.getStyleClass().add("rules-card");
 
-    create.setDisable(!session.can(com.healtouch.model.Permission.PATIENT_EDIT));
-    treatment.setDisable(!session.can(com.healtouch.model.Permission.TREATMENT_CREATE));
-    bill.setDisable(!session.can(com.healtouch.model.Permission.BILL_CHARGE) && !session.can(com.healtouch.model.Permission.BILL_REFUND));
-    deposit.setDisable(!session.can(com.healtouch.model.Permission.DEPOSIT_RECHARGE) && !session.can(com.healtouch.model.Permission.DEPOSIT_REFUND));
-    HBox btnRow = new HBox(12, create, treatment, bill, deposit);
-    btnRow.setAlignment(Pos.CENTER_LEFT);
-    VBox shortcuts = Ui.section(shortcutTitle, shortcutSub, btnRow);
-
-    // Compliance & Rule Warning Section
-    Label ruleTitle = new Label("门诊合规与风控提示");
-    ruleTitle.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #17384D;");
-
-    Label r1 = Ui.ruleNotice("严禁欠费挂账", "收费必须全额结清，未完成结算单据超期 30 分钟将自动作废。");
-    Label r2 = Ui.ruleNotice("小儿建档监护人必填", "小儿患者建档必须录入监护人姓名、与患儿关系和有效联系电话。");
-    Label r3 = Ui.ruleNotice("预存账户流水审计", "每笔预存充值、划扣与退款均记入流水且余额不可为负。");
-
-    VBox rules = Ui.section(ruleTitle, r1, r2, r3);
-
-    Label backupWarning=new Label();backupWarning.setWrapText(true);
-    backupWarning.setStyle("-fx-text-fill: #B45309; -fx-font-weight: bold;");
-    Runnable updateBackupWarning=()->{
-      String warning=services.backups.problem();
-      if(!services.maintenance.problem().isEmpty()) warning=warning+"\n"+services.maintenance.problem();
-      backupWarning.setText(warning);backupWarning.setVisible(!warning.isEmpty());backupWarning.setManaged(!warning.isEmpty());
-    };
-    updateBackupWarning.run();
-    javafx.animation.Timeline warnings=new javafx.animation.Timeline(new javafx.animation.KeyFrame(javafx.util.Duration.seconds(10),e->updateBackupWarning.run()));
-    warnings.setCycleCount(javafx.animation.Animation.INDEFINITE);
-    backupWarning.sceneProperty().addListener((o,oldScene,newScene)->{if(newScene==null)warnings.stop();else warnings.play();});
-    VBox page = Ui.page("首页工作台", "欢迎回来，" + session.name + " · 门诊接诊进行中", backupWarning, cards, shortcuts, rules);
+    String date = LocalDate.now().format(DateTimeFormatter.ofPattern("M月d日 EEEE", Locale.SIMPLIFIED_CHINESE));
+    VBox page = Ui.page("工作台", date, backupWarning(), metrics, Ui.columns(shortcuts, rules));
     refresh();
     return page;
   }
 
-  private VBox metricCard(String title, Label value, String helper, String accentColor, String badgeBg) {
-    Label t = new Label(title);
-    t.setStyle("-fx-text-fill: #5A748A; -fx-font-weight: bold; -fx-font-size: 13px;");
+  private StackPane shortcut(String title, UiIcon icon, Runnable action, boolean available) {
+    Button button = new Button(title, icon.node());
+    button.getStyleClass().add("shortcut-button");
+    button.setDisable(!available);
+    button.setMaxWidth(Double.MAX_VALUE);
+    button.setOnAction(event -> action.run());
 
-    value.setStyle("-fx-font-size: 32px; -fx-font-weight: 800; -fx-text-fill: #0C3449;");
+    StackPane arrow = UiIcon.ARROW.node();
+    arrow.getStyleClass().add("shortcut-arrow");
+    arrow.disableProperty().bind(button.disabledProperty());
+    StackPane.setAlignment(arrow, Pos.CENTER_RIGHT);
+    StackPane.setMargin(arrow, new Insets(0, 12, 0, 0));
+    return new StackPane(button, arrow);
+  }
 
-    Label h = new Label(helper);
-    h.setStyle("-fx-text-fill: #7892A0; -fx-font-size: 11px;");
+  private VBox rule(String title, String text) {
+    Label detail = Ui.label(text, "muted");
+    detail.setWrapText(true);
+    VBox rule = new VBox(4, Ui.label(title, "field-label"), detail);
+    rule.getStyleClass().add("rule");
+    return rule;
+  }
 
-    VBox box = new VBox(6, t, value, h);
-    box.setPadding(new Insets(18, 20, 18, 20));
-    box.setPrefWidth(260);
-    box.setMaxWidth(Double.MAX_VALUE);
-    box.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 12; -fx-border-color: #E1EBF0; -fx-border-radius: 12;");
-    return box;
+  private Label backupWarning() {
+    Label warning = Ui.label("", "warning-notice");
+    warning.setWrapText(true);
+    warning.setMaxWidth(Double.MAX_VALUE);
+    Runnable update = () -> {
+      String backup = services.backups.problem();
+      String maintenance = services.maintenance.problem();
+      warning.setText(backup.isEmpty() ? maintenance : maintenance.isEmpty() ? backup : backup + "\n" + maintenance);
+      warning.setVisible(!warning.getText().isEmpty());
+      warning.setManaged(warning.isVisible());
+    };
+    update.run();
+    Timeline timer = new Timeline(new KeyFrame(Duration.seconds(10), event -> update.run()));
+    timer.setCycleCount(Animation.INDEFINITE);
+    warning.sceneProperty().addListener((property, oldScene, newScene) -> {
+      if (newScene == null) timer.stop();
+      else timer.play();
+    });
+    return warning;
   }
 
   private void refresh() {
+    if (!session.can(Permission.PATIENT_VIEW)) return;
     try {
-      DashboardService.Today t = DbWork.read(services.dashboard::today, session);
-      income.setText(Money.format(t.incomeCents));
-      patients.setText(String.valueOf(t.newPatients) + " 人次");
-      bills.setText(String.valueOf(t.paidBills) + " 笔已结");
-    } catch (Exception e) {
-      Ui.error(e);
+      DashboardService.Today today = DbWork.read(services.dashboard::today, session);
+      if (session.can(Permission.BILL_CHARGE) || session.can(Permission.REPORT_VIEW) || session.can(Permission.BILL_REFUND)) {
+        income.setText(Money.format(today.incomeCents));
+      }
+      patients.setText(today.newPatients + " 人");
+      bills.setText(today.paidBills + " 笔");
+    } catch (Exception error) {
+      Ui.error(error);
     }
   }
 }

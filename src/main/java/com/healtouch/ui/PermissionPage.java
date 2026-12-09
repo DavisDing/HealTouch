@@ -8,7 +8,8 @@ import java.util.EnumSet;
 import javafx.collections.FXCollections;
 import javafx.scene.Parent;
 import javafx.scene.control.*;
-import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
 
 public class PermissionPage {
   private final AppServices services;
@@ -36,7 +37,7 @@ public class PermissionPage {
             permissions.getSelectionModel().select(p);
         };
     role.setOnAction(e -> load.run());
-    Button save = new Button("保存权限（立即生效）");
+    Button save = Ui.primaryButton("保存权限");
     save.setOnAction(
         e -> {
           try {
@@ -51,11 +52,9 @@ public class PermissionPage {
           }
         });
     load.run();
-    return Ui.page(
-        "权限管理",
-        new HBox(10, new Label("角色"), role),
-        new Label("勾选该角色可使用的操作权限："),
-        permissions,
-        save);
+    VBox access = Ui.section(Ui.fieldLabel("操作权限", permissions), permissions);
+    VBox.setVgrow(permissions, Priority.ALWAYS);
+    VBox.setVgrow(access, Priority.ALWAYS);
+    return Ui.page("权限管理", "保存后立即生效。", Ui.toolbar(Ui.fieldLabel("角色", role), role, Ui.spacer(), save), access);
   }
 }

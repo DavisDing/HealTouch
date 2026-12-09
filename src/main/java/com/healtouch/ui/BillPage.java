@@ -12,6 +12,7 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.scene.Parent;
 import javafx.scene.control.*;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -29,17 +30,19 @@ public class BillPage {
   }
 
   public Parent node() {
-    keyword.setPromptText("搜索患者姓名、证件号码或账单编号...");
+    keyword.setPromptText("患者姓名、证件号码或账单编号");
+    keyword.setAccessibleText("搜索账单");
     keyword.setPrefWidth(260);
     keyword.setOnAction(e -> load());
 
     status.setPromptText("全部状态");
+    status.setAccessibleText("账单状态");
     status.setOnAction(e -> load());
 
     Button search = Ui.primaryButton("查询");
     search.setOnAction(e -> load());
 
-    Button refresh = new Button("刷新重载");
+    Button refresh = new Button("刷新");
     refresh.setOnAction(e -> load());
 
     Button prepaidHistory = new Button("预存变动记录");
@@ -65,7 +68,7 @@ public class BillPage {
     discount.setDisable(!can(Permission.BILL_CHARGE));
     discount.setOnAction(e->discount());
     HBox tb = Ui.toolbar(keyword, status, search, refresh);
-    HBox actions = Ui.toolbar(prepaidHistory, charge, discount, Ui.spacer(), voidBill, refund);
+    FlowPane actions = Ui.actions(charge, discount, prepaidHistory, refund, voidBill);
 
     TableColumn<BillSummary, String> billCodeCol = column("账单单据号", x -> x.billCode);
     billCodeCol.setPrefWidth(140);
@@ -86,19 +89,11 @@ public class BillPage {
       @Override
       protected void updateItem(String item, boolean empty) {
         super.updateItem(item, empty);
-        if (empty || item == null) {
-          setGraphic(null);
-          setText(null);
-        } else if ("已支付".equals(item)) {
-          setGraphic(Ui.paidBadge());
-          setText(null);
-        } else if ("待收费".equals(item)) {
-          setGraphic(Ui.pendingBadge());
-          setText(null);
-        } else {
-          setText(item);
-          setStyle("-fx-font-size: 11px; -fx-text-fill: #668292;");
-        }
+        setText(null);
+        if (empty || item == null) setGraphic(null);
+        else if ("已支付".equals(item)) setGraphic(Ui.paidBadge());
+        else if ("待收费".equals(item)) setGraphic(Ui.pendingBadge());
+        else setGraphic(Ui.badge(item, "status-neutral"));
       }
     });
 
@@ -107,11 +102,11 @@ public class BillPage {
 
     TableColumn<BillSummary, String> paidCol = column("实收金额 (全额)", x -> Money.format(x.paidCents));
     paidCol.setPrefWidth(130);
-    paidCol.setStyle("-fx-font-weight: bold; -fx-text-fill: #087F6D;");
+    paidCol.setStyle("-fx-font-weight: bold; -fx-text-fill: -ht-accent;");
 
     TableColumn<BillSummary, String> refundedCol = column("累计已退款", x -> Money.format(x.refundedCents));
     refundedCol.setPrefWidth(110);
-    refundedCol.setStyle("-fx-text-fill: #DC2626;");
+    refundedCol.setStyle("-fx-text-fill: -ht-danger;");
 
     table.getColumns().addAll(
         billCodeCol,
@@ -126,9 +121,10 @@ public class BillPage {
     table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
     VBox.setVgrow(table, Priority.ALWAYS);
 
+    Ui.emptyTable(table, "没有符合条件的账单");
     VBox page = Ui.page(
-        "账单与收银管理",
-        "全额收齐原则 · 待收费单据 30 分钟未结算自动作废 · 严禁欠费挂账",
+        "账单与收银",
+        "待收费账单 30 分钟未结算将自动作废。",
         tb,
         actions,
         table);

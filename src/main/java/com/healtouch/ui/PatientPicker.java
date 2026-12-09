@@ -18,12 +18,17 @@ public final class PatientPicker extends VBox {
   public PatientPicker(AppServices services, UserSession session) {
     super(6); this.services=services; this.session=session;
     keyword.setPromptText("姓名、证件号或手机号");
+    keyword.setAccessibleText("搜索患者");
     keyword.setPrefWidth(200);
     Button search=new Button("搜索");
     search.setOnAction(e->{page=1;load();});keyword.setOnAction(e->{page=1;load();});
     previous.setOnAction(e->{page--;load();});next.setOnAction(e->{page++;load();});
     choice.setPrefWidth(280);choice.setPromptText("请选择搜索结果中的患者");
-    getChildren().addAll(new HBox(6,keyword,search),choice,new HBox(6,previous,status,next));
+    choice.setAccessibleText("患者搜索结果");
+    status.getStyleClass().add("muted");
+    HBox pages = new HBox(6, previous, status, next);
+    pages.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+    getChildren().addAll(new HBox(6,keyword,search), choice, pages);
     load();
   }
   public ComboBox<Patient> choice() { return choice; }
